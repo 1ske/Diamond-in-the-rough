@@ -11,7 +11,7 @@ The goal is **understandability**. Every decision can be traced to one node in a
 
 This is a simplified restart of `Logistics-Env-Robotics`, which uses the same world layout.
 
-**Contents:** [How it works](#how-it-works) · [The world](#the-world) · [How it reads a tag](#how-it-reads-a-tag-nothing-is-trained) · [Setup](#setup) · [Run it](#run-it) · [Configuration](#configuration) · [Tuning](#tuning) · [Rebuilding the world](#rebuilding-the-world) · [Tests](#tests) · [Troubleshooting](#troubleshooting) · [Files](#files)
+**Contents:** [How it works](#how-it-works) · [The world](#the-world) · [How it reads a tag](#how-it-reads-a-tag-nothing-is-trained) · [How it knows it's close enough](#how-it-knows-its-close-enough) · [Setup](#setup) · [Run it](#run-it) · [Configuration](#configuration) · [Tuning](#tuning) · [Rebuilding the world](#rebuilding-the-world) · [Tests](#tests) · [Troubleshooting](#troubleshooting) · [Files](#files)
 
 ## How it works
 
@@ -93,6 +93,18 @@ The result is an **ID** plus the tag's four corners in the image. Everything aft
 - **What the ID means:** `TAG_NAMES = {1: "ROCKS", 2: "RED", 3: "GREEN", 4: "BLUE"}` in [agent/behavior.py](agent/behavior.py). Perception doesn't know this.
 - **Left or right:** how far the tag's centre is from the image centre (`x_err`, −1 at the left edge to +1 at the right edge).
 - **How far away:** a tag of known size (0.30 m) looks smaller the further away it is: `distance = focal length in pixels × 0.30 m / tag height in pixels`, with `focal length = (image width / 2) / tan(FOV / 2)`. The height is used because, unlike the width, it doesn't shrink when the tag is seen from the side.
+
+## How it knows it's close enough
+
+![How the robot knows it's close enough: the closer the tag, the bigger it looks in the camera](docs/images/how_close.svg)
+
+The robot never knows where it is. It only knows **how big the tag looks** in the camera image:
+
+1. Perception measures how tall the tag looks, in pixels.
+2. It turns that into a distance: `distance = 554 × 0.30 m ÷ tag height in pixels`.
+3. In the behaviour tree, the condition **"At RED? (≤ 0.80 m)"** checks that distance on every tick. While the answer is *no*, the robot keeps driving (or searching). As soon as it's *yes*, the robot stops and the next step, **Unload**, starts.
+
+At the rocks it's the same, with **"At ROCKS? (≤ 1.25 m)"**: the robot stops once the ROCKS tag looks about 133 px tall, then **Load a stone** starts. The two stop distances (`STOP_AT_ROCKS`, `STOP_AT_BUCKET` in [agent/behavior.py](agent/behavior.py)) were chosen so the robot ends up right at the pile or right in front of the bucket. More detail: [docs/behavior_tree.md](docs/behavior_tree.md#how-it-knows-its-close-enough).
 
 ## Setup
 You need:
@@ -226,6 +238,7 @@ All world dimensions are in [world/config.py](world/config.py). The robot softwa
 | [broker/mosquitto.conf](broker/mosquitto.conf) | the broker config `run.py` uses (local only, port 1883) |
 | [tests/](tests/) | behaviour-tree and architecture-rule tests |
 | [docs/architecture.md](docs/architecture.md) | the processes, topics, messages, timing, hand-over, watchdog |
-| [docs/behavior_tree.md](docs/behavior_tree.md) | the tree, node types, a lap in log lines, how the actions steer, known limitations |
+| [docs/behavior_tree.md](docs/behavior_tree.md) | the tree, node types, a lap in log lines, how it knows it's close enough, how the actions steer, known limitations |
+| [docs/images/](docs/images/) | pictures used in the docs |
 
 The diagrams in `docs/` are Mermaid. GitHub draws them. In VS Code, install the *Markdown Preview Mermaid Support* extension and open the preview (⇧⌘V).
