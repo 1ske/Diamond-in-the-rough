@@ -121,6 +121,31 @@ If the robot were carrying GREEN, "Carrying RED?" would fail without a log line 
 
 Either way, once the mission fails, behavior logs `mission FAILED (the line above says which node gave up); standing still`. It then sends `(0, 0)` on every tick and stops ticking the tree. To try again, restart behavior (or `run.py`). To refill the pile, stop and restart the simulation.
 
+## How it knows it's close enough
+
+![How the robot knows it's close enough: the closer the tag, the bigger it looks in the camera](images/how_close.svg)
+
+The robot has no map and no position. The only thing it can measure is **how big a tag looks**, and a tag looks bigger the closer it is.
+
+1. **Perception** finds the tag's four corners and measures how tall it looks, in pixels: the average of its left and right edges ([agent/perception.py](../agent/perception.py)).
+2. It turns that into a distance with the pinhole-camera rule:
+   ```
+   distance = f × 0.30 m / tag height in pixels
+   f        = (640 px / 2) / tan(60° / 2) ≈ 554 px     the camera's focal length in pixels
+   ```
+3. **Behavior** keeps the newest distance for each tag on its blackboard. On every tick, the condition at the top of the GoTo subtree asks `distance ≤ stop_at`:
+
+| Target | Condition | Stop distance | Tag looks this tall | Next step |
+|---|---|---|---|---|
+| Rock pile | `At ROCKS? (≤ 1.25 m)` | `STOP_AT_ROCKS = 1.25` | ~133 px | `Load a stone` |
+| A bucket | `At RED? (≤ 0.80 m)`, `At GREEN? …`, `At BLUE? …` | `STOP_AT_BUCKET = 0.80` | ~208 px | `Unload the … stone` |
+
+While the condition says *no*, the GoTo Fallback moves on to **Approach** (drive at the tag) or **Search** (turn to find it). On the first tick it says *yes*, GoTo succeeds. The mission Sequence then starts the hand-over in that same tick, and the hand-over sets the wheels to 0.
+
+**Where 1.25 m and 0.80 m come from:** they were chosen when the world was designed, not measured by the robot. The ROCKS sign stands about 0.55 m behind the pile's centre, so 1.25 m from the sign puts the robot right at the pile with room to turn. Each bucket's tag hangs directly above its bucket, so 0.80 m from the tag puts the robot right in front of it.
+
+The robot can't check that it really is close enough. It asks for the hand-over and waits for the cargo sensor. The world ([bridge/cargo.py](../bridge/cargo.py)) only goes along if the robot is really within 1.2 m of the pile or bucket.
+
 ## How the actions steer
 - **Drive to tag:** turn rate `w = −1.0 · x_err`, where `x_err` is −1 at the left image edge, 0 in the centre and +1 at the right edge. If the tag is right of centre, the robot turns right.
 - **Forward speed:** `v = 0.8 · (distance − stop_at)`, kept between 0.05 and 0.35 m/s, then multiplied by `max(0, 1 − |x_err| / 0.5)`. The robot drives at full speed when the tag is centred, slower as the tag moves off-centre, and only turns when the tag is more than halfway to the image edge. So it turns first and then drives.
