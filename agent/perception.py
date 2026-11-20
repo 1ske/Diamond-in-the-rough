@@ -69,7 +69,7 @@ def main():
         env, jpg = latest["env"], latest["jpg"]
         bgr = cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_COLOR)
         tags = detect(detector, bgr, env["data"]["fov"])
-        bus.publish(topics.TAGS, {"tags": tags, "image_seq": env["seq"]}, t_sim=env["t_sim"])
+        bus.publish(topics.TAGS, {"tags": tags, "image_seq": env["seq"]})
         now_seen = {t["id"] for t in tags}
         for tag_id in sorted(now_seen - seen):
             d = next(t["distance"] for t in tags if t["id"] == tag_id)

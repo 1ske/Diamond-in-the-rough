@@ -1,9 +1,9 @@
 """Message envelope used on every MQTT topic.
 
 JSON messages:
-    {"t_sim": 12.35, "t_wall": 1731670000.12, "seq": 42, "src": "bridge", "data": {...}}
-  t_sim   simulation time at which the data was measured (s); None if not tied to a measurement
-  t_wall  wall-clock time when the message was created (Unix s), for latency measurements
+    {"t_wall": 1731670000.12, "seq": 42, "src": "bridge", "data": {...}}
+  t_wall  wall-clock time when the message was created (Unix s), for latency measurements.
+          There is deliberately no simulation time: a real robot can't read the simulator's clock.
   seq     per-topic counter of the sender, to spot dropped messages
   src     name of the sending service
 
@@ -18,8 +18,8 @@ import time
 MAGIC = b"BIN1"
 
 
-def envelope(data, src, seq, t_sim=None):
-    return {"t_sim": t_sim, "t_wall": time.time(), "seq": seq, "src": src, "data": data}
+def envelope(data, src, seq):
+    return {"t_wall": time.time(), "seq": seq, "src": src, "data": data}
 
 
 def encode_json(env):

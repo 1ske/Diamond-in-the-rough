@@ -118,7 +118,8 @@ def main():
                     sim.setJointTargetVelocity(m, speed)
                 wheels = latest
 
-            # 2. camera image (rendered by the sim once per simulation step)
+            # 2. camera image (rendered by the sim once per simulation step). The sim clock is only
+            #    used here, to spot a new frame; it is not sent on, the robot never sees sim time.
             if running:
                 t_sim = sim.getSimulationTime()
                 if t_sim != last_t_sim:
@@ -127,7 +128,7 @@ def main():
                     bgr = cv2.cvtColor(cv2.flip(rgb, 0), cv2.COLOR_RGB2BGR)   # sim images are bottom-up
                     ok, jpg = cv2.imencode(".jpg", bgr, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])
                     bus.publish_binary(topics.CAMERA, {"width": w, "height": h, "fov": fov},
-                                       jpg.tobytes(), t_sim=t_sim)
+                                       jpg.tobytes())
                     last_t_sim = t_sim
                     frames += 1
             else:

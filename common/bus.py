@@ -72,15 +72,15 @@ class Bus:
                 except Exception:
                     log.exception("%s: handler for %s failed", self.name, m.topic)
 
-    def publish(self, topic, data, t_sim=None, qos=0, retain=False):
+    def publish(self, topic, data, qos=0, retain=False):
         self._seq[topic] += 1
-        env = msg.envelope(data, self.name, self._seq[topic], t_sim)
+        env = msg.envelope(data, self.name, self._seq[topic])
         self.client.publish(topic, msg.encode_json(env), qos=qos, retain=retain)
         return env
 
-    def publish_binary(self, topic, meta, blob, t_sim=None):
+    def publish_binary(self, topic, meta, blob):
         self._seq[topic] += 1
-        env = msg.envelope(meta, self.name, self._seq[topic], t_sim)
+        env = msg.envelope(meta, self.name, self._seq[topic])
         self.client.publish(topic, msg.encode_binary(env, blob))
         return env
 

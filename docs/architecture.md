@@ -53,15 +53,16 @@ The bridge writes its own log lines straight into CoppeliaSim's log; they don't 
 Every message has the same envelope ([common/msg.py](../common/msg.py)):
 
 ```json
-{"t_sim": 12.35, "t_wall": 1731670000.12, "seq": 42, "src": "bridge", "data": {...}}
+{"t_wall": 1731670000.12, "seq": 42, "src": "bridge", "data": {...}}
 ```
 
 | Field | Meaning |
 |---|---|
-| `t_sim` | simulation time at which the data was measured (s); `null` if not tied to a measurement |
 | `t_wall` | wall-clock time when the message was created (Unix s), for latency measurements |
 | `seq` | a per-topic counter of the sender, to spot dropped messages |
 | `src` | name of the sending process |
+
+There is no simulation time in the envelope on purpose: a real robot can't read the simulator's clock, so the robot's code only uses its own clock.
 
 Camera images are binary: the same envelope as a JSON header, then the JPEG.
 
