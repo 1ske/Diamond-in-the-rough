@@ -1,8 +1,8 @@
 """Perception: camera image -> which AprilTags are in view, where in the image, how far away.
 
-    python -m agent.perception
+    python -m perception
 
-Subscribes robot/camera/rgb, publishes agent/tags once per image (also when it sees nothing,
+Subscribes robot/camera/rgb, publishes perception/tags once per image (also when it sees nothing,
 so the listener knows the information is fresh):
     {"tags": [{"id": 1, "x_err": -0.12, "distance": 1.84}]}
 

@@ -6,8 +6,8 @@
 Each part is its own process; they only talk through the MQTT broker (see common/topics.py).
 Start order: actuators before whatever commands them, producers before their consumers, the
 decision-maker last. Ctrl-C stops everything, in reverse order, so the base stops the wheels last.
-If one process dies, the others keep running: try killing behavior (the base's watchdog stops
-the wheels) and starting it again.
+If one process dies, the others keep running: try killing the planner (the skills' lease stops
+the robot) or the skills (the base's watchdog stops the wheels).
 """
 import argparse
 import os
@@ -27,9 +27,12 @@ PROCESSES = [                       # (name, module); started in this order
     ("gripper", "hardware.gripper"),             # actuator: load / unload
     ("cargo_sensor", "hardware.cargo_sensor"),   # sensor: what the robot carries
     ("camera", "hardware.camera"),               # sensor: images
-    # perception, then the decision-maker
-    ("perception", "agent.perception"),
-    ("behavior", "agent.behavior"),
+    # perception: images -> tag sightings
+    ("perception", "perception"),
+    # tier 2: skills (goal in, twist / gripper commands out)
+    ("skills", "skills"),
+    # tier 3: the planner (behaviour tree), last: it needs everything below it
+    ("planner", "planner"),
 ]
 
 

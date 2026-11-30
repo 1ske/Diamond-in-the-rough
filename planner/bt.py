@@ -7,10 +7,10 @@ answers with one of three statuses:
     RUNNING   not done yet, tick me again next time
 
 Node types:
-    Condition(name, fn)        a question about the world: fn(bb) -> True/False. Never RUNNING.
-    Action                     does something (sets a motor command); subclass it:
-                                   start(bb)  once, when the action begins
-                                   run(bb)    every tick, returns a Status
+    Condition(name, fn)        a question about the world: fn(percepts) -> True/False. Never RUNNING.
+    Action                     does something; subclass it:
+                                   start(percepts)  once, when the action begins
+                                   run(percepts)    every tick, returns a Status
     Sequence(name, children)   "do these in order": ticks children left to right; stops at the
                                first one that is not SUCCESS and returns that. SUCCESS when all are.
                                memory=True: children that already succeeded are not re-ticked
@@ -21,8 +21,10 @@ Node types:
                                higher-priority child takes over as soon as it can.
     Repeat(name, child)        ticks the child; when it succeeds, resets it and starts it again.
 
-bb ("blackboard") is a plain dict shared by all nodes: what the robot currently knows, and the
-command the actions want to send.
+`percepts` is what the robot currently knows, passed down to every node on every tick. The engine
+doesn't look inside it. In this robot it is read-only (planner/percepts.py): a node can read it
+but can't write into it. What the tree *wants* is not written anywhere. It is the running leaf
+itself (running_leaf() below): planner/__main__.py asks it for its goal after each tick.
 
 Every status change is reported to a listener (on_change), so the log shows what the tree
 decided and when, without printing every tick.
@@ -55,14 +57,14 @@ class Node:
             n = n.parent
         return " › ".join(reversed(names)) or self.name
 
-    def tick(self, bb):
-        new = self.update(bb)
+    def tick(self, percepts):
+        new = self.update(percepts)
         if new != self.status and self.on_change:
             self.on_change(self, self.status, new)
         self.status = new
         return new
 
-    def update(self, bb):
+    def update(self, percepts):
         raise NotImplementedError
 
     def reset(self):
@@ -77,20 +79,20 @@ class Condition(Node):
         super().__init__(name)
         self.fn = fn
 
-    def update(self, bb):
-        return Status.SUCCESS if self.fn(bb) else Status.FAILURE
+    def update(self, percepts):
+        return Status.SUCCESS if self.fn(percepts) else Status.FAILURE
 
 
 class Action(Node):
-    def update(self, bb):
+    def update(self, percepts):
         if self.status != Status.RUNNING:   # first tick, or ticked again after it finished/was halted
-            self.start(bb)
-        return self.run(bb)
+            self.start(percepts)
+        return self.run(percepts)
 
-    def start(self, bb):
+    def start(self, percepts):
         pass
 
-    def run(self, bb):
+    def run(self, percepts):
         raise NotImplementedError
 
 
@@ -100,10 +102,10 @@ class Sequence(Node):
         self.memory = memory
         self.current = 0                    # with memory: the child we are at
 
-    def update(self, bb):
+    def update(self, percepts):
         start = self.current if self.memory else 0
         for i in range(start, len(self.children)):
-            s = self.children[i].tick(bb)
+            s = self.children[i].tick(percepts)
             if s != Status.SUCCESS:
                 self.current = i if s == Status.RUNNING else 0
                 self._halt_after(i)
@@ -121,9 +123,9 @@ class Sequence(Node):
 
 
 class Fallback(Node):
-    def update(self, bb):
+    def update(self, percepts):
         for i, child in enumerate(self.children):
-            s = child.tick(bb)
+            s = child.tick(percepts)
             if s != Status.FAILURE:
                 for c in self.children[i + 1:]:   # a higher-priority child took over:
                     c.reset()                     # stop the lower ones (e.g. stop searching)
@@ -136,8 +138,8 @@ class Repeat(Node):
         super().__init__(name, [child])
         self.laps = 0
 
-    def update(self, bb):
-        s = self.children[0].tick(bb)
+    def update(self, percepts):
+        s = self.children[0].tick(percepts)
         if s == Status.SUCCESS:
             self.laps += 1
             self.children[0].reset()
@@ -159,8 +161,8 @@ class BehaviorTree:
         for c in node.children:
             yield from self.nodes(c)
 
-    def tick(self, bb):
-        return self.root.tick(bb)
+    def tick(self, percepts):
+        return self.root.tick(percepts)
 
     def active_path(self):
         """The chain of RUNNING nodes from the root down: what the robot is doing right now."""
@@ -169,6 +171,18 @@ class BehaviorTree:
             running = [c for c in n.children if c.status == Status.RUNNING]
             if not running:
                 return n.path
+            n = running[0]
+
+    def running_leaf(self):
+        """The RUNNING node at the bottom of the active path (None if the root isn't RUNNING).
+        Without Parallel nodes there is at most one: the one action the robot is doing now."""
+        n = self.root
+        if n.status != Status.RUNNING:
+            return None
+        while True:
+            running = [c for c in n.children if c.status == Status.RUNNING]
+            if not running:
+                return n
             n = running[0]
 
     def ascii(self, node=None, indent=""):
