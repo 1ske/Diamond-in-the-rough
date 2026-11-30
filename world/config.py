@@ -103,10 +103,6 @@ TAGS = [
 ]
 TAG_POST_COLOR = (0.9, 0.45, 0.1)
 
-# --- Robot (Pioneer P3DX + one camera) --------------------------------------
-ROBOT_MODEL = "models/robots/mobile/pioneer p3dx.ttm"
+# --- Robot ------------------------------------------------------------------
+# Only where it starts: which robot, and where its camera sits, is in its profile (robots/*.toml).
 ROBOT_SPAWN = (-0.4, 0.0, 3.141592653589793)   # x, y, heading (pi = facing the pile)
-CAMERA_RES = (640, 480)
-CAMERA_FOV = 1.047                 # rad (60 deg), the larger of the two image dimensions
-CAMERA_HEIGHT = 0.30               # m above the ground
-CAMERA_FORWARD = 0.20              # m ahead of the robot origin
