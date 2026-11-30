@@ -1,6 +1,6 @@
 """World layout: every dimension of the world in one place.
 
-Only the world builders (world/*.py) read this file. The robot software (agent/) never does:
+Only the world builders (world/*.py) read this file. The robot software (hardware/, perception/, skills/, planner/) never does:
 the robot is mapless and knows no coordinates, only what the AprilTags mean.
 
 Units: metres, radians. World frame: z up, ground top surface at z = 0.

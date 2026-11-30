@@ -1,8 +1,8 @@
 """Thin wrapper around paho-mqtt: one connection per process, plus the message envelope.
 
     bus = Bus("perception").start()
-    bus.subscribe("robot/camera/rgb", on_image)       # on_image(topic, envelope, blob)
-    bus.publish("agent/tags", {"tags": [...]})
+    bus.subscribe(topics.CAMERA, on_image)            # on_image(topic, envelope, blob)
+    bus.publish(topics.TAGS, {"tags": [...]})
     bus.log("found tag 1")                            # -> log/perception -> CoppeliaSim's log
 
 Callbacks run on paho's network thread: keep them short (store the data, the process's own
@@ -85,6 +85,6 @@ class Bus:
         return env
 
     def log(self, text):
-        """A human-readable line for the CoppeliaSim log (the bridge shows it) and the terminal."""
+        """A human-readable line for the CoppeliaSim log (sim_console shows it) and the terminal."""
         print(f"[{self.name}] {text}", flush=True)
         self.publish(topics.LOG.format(self.name), {"text": text}, qos=1)

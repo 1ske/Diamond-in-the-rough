@@ -8,8 +8,8 @@ Usage (CoppeliaSim open, then):
 
 Everything lives under a `/World` dummy, so re-running replaces the previous world.
 Rocks and gems are dropped, allowed to settle under physics, then frozen (made static), so
-only the robot costs physics time. A gem only gets physics again when the bridge drops it into
-a bucket (bridge/cargo.py).
+only the robot costs physics time. A gem only gets physics again when the gripper drops it into
+a bucket (hardware/gripper.py).
 Reconstructed from Logistics-Env-Robotics/scene/build_world.py and add_markers.py.
 """
 import argparse

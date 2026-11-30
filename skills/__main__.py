@@ -3,7 +3,7 @@
     python -m skills
 
     subscribes  skills/goal          {goal_id, skill, params}  from the planner, every tick (a lease)
-                agent/tags           tag sightings, for approach_tag
+                perception/tags      tag sightings, for approach_tag
                 robot/sensors/cargo  what the robot carries, for load / unload
     publishes   skills/status        {goal_id, skill, status, text}, every tick while a goal is live
                 robot/cmd/twist      {v, w}, every tick while a goal is live
