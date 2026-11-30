@@ -9,7 +9,7 @@ def sources(folder):
     return [(p, p.read_text()) for p in (ROOT / folder).rglob("*.py")]
 
 
-def test_only_the_bridge_talks_to_the_simulator():
+def test_only_the_hardware_talks_to_the_simulator():
     for folder in ("agent", "common"):
         for path, src in sources(folder):
             assert "coppeliasim_zmqremoteapi_client" not in src, f"{path} uses the simulator API"

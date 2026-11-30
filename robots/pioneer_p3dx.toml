@@ -1,0 +1,55 @@
+# Robot profile: Pioneer P3DX in CoppeliaSim, with one forward camera.
+#
+# Every number that depends on the robot lives here; the code has none.
+# Units: metres, seconds, radians. Selected with ROBOT=pioneer_p3dx (the default).
+# Which process reads which section:
+#   [sim]           tier 1: where the robot's parts are in the CoppeliaSim scene
+#   [scene]         world/add_robot.py: which model to load and where to mount the camera
+#   [base]          hardware.base          [camera]        hardware.camera
+#   [gripper]       hardware.gripper       [cargo_sensor]  hardware.cargo_sensor
+#   [skills]        tier 2: speed limits and gains for this robot
+name = "Pioneer P3DX"
+
+[sim]
+robot = "/PioneerP3DX"
+camera = "/PioneerP3DX/camera"
+left_motor = "/PioneerP3DX/leftMotor"
+right_motor = "/PioneerP3DX/rightMotor"
+
+[scene]
+model = "models/robots/mobile/pioneer p3dx.ttm"
+camera_height = 0.30          # m above the ground
+camera_forward = 0.20         # m ahead of the robot's origin
+
+[base]
+wheel_radius = 0.0975         # m
+wheel_base = 0.331            # m, between the two drive wheels
+max_wheel_speed = 8.0         # rad/s (~0.8 m/s): every wheel command is clipped to this
+watchdog = 0.5                # s without a twist -> the wheels stop
+rate_hz = 50
+
+[camera]
+resolution = [640, 480]       # used when the scene is built; the driver reads the real sensor
+fov = 1.047                   # rad (60 deg), for the larger image dimension
+rate_hz = 20                  # at most one image per 50 ms simulation step
+jpeg_quality = 90
+
+[gripper]
+# The simulated hand-over plays physics: it only works this close to the pile / bucket centre.
+reach = 1.2                   # m from the robot's origin
+carry_position = [-0.12, 0.0, 0.13]   # where a stone rides, in the robot's frame (on the back plate)
+drop_height = 0.35            # m: a stone is let go this high above the bucket
+
+[cargo_sensor]
+rate_hz = 5
+
+[skills]
+max_speed = 0.35              # m/s
+min_speed = 0.05              # m/s: never slower while approaching, so the robot arrives
+max_turn = 1.0                # rad/s
+slow_down = 0.8               # speed = slow_down * (distance - stop_at), between min and max
+turn_gain = 1.0               # rad/s of turn per unit of x_err (x_err = 1: tag at the image edge)
+turn_first = 0.5              # |x_err| at which forward speed drops to 0: turn first, then drive
+search_turn = 0.5             # rad/s while searching (left turn)
+handover_time = 3.0           # s standing still while a stone is loaded / unloaded
+handover_timeout = 8.0        # s: no confirmation from the cargo sensor by then -> FAILURE

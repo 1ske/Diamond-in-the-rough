@@ -15,7 +15,7 @@ Each tick (TICK_HZ times per second): sense -> think -> act
     sense  copy the newest tag sightings and the cargo reading into the blackboard (bb)
     think  tick the tree; the action that runs puts its wishes in bb["cmd"] / bb["cargo_cmd"]
     act    publish bb["cmd"] on robot/cmd/twist (no action ran -> (0, 0): stand still),
-           and bb["cargo_cmd"] (load / unload) on robot/cmd/cargo when an action asked for it
+           and bb["cargo_cmd"] (load / unload) on robot/cmd/gripper when an action asked for it
 """
 import math
 import threading
@@ -93,7 +93,7 @@ class SearchTurn(Action):
 
 
 class HandOver(Action):
-    """Stand still and ask the world to load or unload a stone (robot/cmd/cargo).
+    """Stand still and ask the world to load or unload a stone (robot/cmd/gripper).
     SUCCESS once the cargo sensor confirms it and HANDOVER_TIME has passed;
     FAILURE if there is no confirmation within HANDOVER_TIMEOUT (e.g. the pile is empty)."""
 
@@ -203,7 +203,7 @@ def main():
         v, w = bb["cmd"]
         bus.publish(topics.TWIST, {"v": round(v, 3), "w": round(w, 3)})
         if bb["cargo_cmd"]:
-            bus.publish(topics.CARGO_CMD, {"action": bb["cargo_cmd"]}, qos=1)
+            bus.publish(topics.GRIPPER_CMD, {"action": bb["cargo_cmd"]}, qos=1)
             bb["cargo_cmd"] = None
         time.sleep(max(0.0, period - (time.time() - t0)))
 
