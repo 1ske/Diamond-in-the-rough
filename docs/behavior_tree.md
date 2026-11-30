@@ -147,6 +147,9 @@ While the condition says *no*, the GoTo Fallback moves on to **Approach** (drive
 The robot can't check that it really is close enough. It asks for the hand-over and waits for the cargo sensor. The world ([bridge/cargo.py](../bridge/cargo.py)) only goes along if the robot is really within 1.2 m of the pile or bucket.
 
 ## How the actions steer
+
+![How the robot steers to the tag: keep the tag in the middle of the image, slow down when close](images/how_steer.svg)
+
 - **Drive to tag:** turn rate `w = −1.0 · x_err`, where `x_err` is −1 at the left image edge, 0 in the centre and +1 at the right edge. If the tag is right of centre, the robot turns right.
 - **Forward speed:** `v = 0.8 · (distance − stop_at)`, kept between 0.05 and 0.35 m/s, then multiplied by `max(0, 1 − |x_err| / 0.5)`. The robot drives at full speed when the tag is centred, slower as the tag moves off-centre, and only turns when the tag is more than halfway to the image edge. So it turns first and then drives.
 - **Arriving** is not the action's job: "Drive to X" stays RUNNING, and the "At X?" condition above it succeeds once `distance ≤ stop_at`. The Fallback then stops ticking the drive.

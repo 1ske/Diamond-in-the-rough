@@ -94,6 +94,18 @@ The result is an **ID** plus the tag's four corners in the image. Everything aft
 - **Left or right:** how far the tag's centre is from the image centre (`x_err`, −1 at the left edge to +1 at the right edge).
 - **How far away:** a tag of known size (0.30 m) looks smaller the further away it is: `distance = focal length in pixels × 0.30 m / tag height in pixels`, with `focal length = (image width / 2) / tan(FOV / 2)`. The height is used because, unlike the width, it doesn't shrink when the tag is seen from the side.
 
+## How it steers to a tag
+
+![How the robot steers to the tag: keep the tag in the middle of the image, slow down when close](docs/images/how_steer.svg)
+
+The robot steers using only where the tag appears in the image, with no map:
+
+1. **Turn:** `turn rate = −1.0 × x_err`. If the tag is right of the middle of the image, the robot turns right. The further off it is, the harder it turns.
+2. **Speed:** `0.8 × (distance − stop distance)`, kept between 0.05 and 0.35 m/s. It slows down as it gets close.
+3. **Turn first:** the speed is also multiplied by `(1 − |x_err| ÷ 0.5)`. If the tag is far off to the side, the robot turns on the spot before it drives, so the tag stays in view.
+
+Each new camera image measures the error again and corrects it. This is a proportional controller (image-based visual servoing). More detail: [docs/behavior_tree.md](docs/behavior_tree.md#how-the-actions-steer).
+
 ## How it knows it's close enough
 
 ![How the robot knows it's close enough: the closer the tag, the bigger it looks in the camera](docs/images/how_close.svg)
