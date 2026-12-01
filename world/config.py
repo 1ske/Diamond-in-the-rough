@@ -90,7 +90,7 @@ GEM_DROP_CLEARANCE = 0.06
 
 # --- AprilTags (the only thing the robot navigates by) ---------------------
 TAG_FAMILY = "DICT_APRILTAG_36h11"
-TAG_SIZE = 0.30                    # m, outer black square (the agent's perception uses the same value)
+TAG_SIZE = 0.30                    # m, outer black square (perception/__main__.py uses the same value)
 TAG_WALL_X = BUILDING_MAX_X - WALL_THICKNESS / 2 - 0.012   # just in front of the east wall's panels
 TAGS = [
     # id, label, centre (x, y, z), direction the tag faces (x, y)
