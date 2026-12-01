@@ -18,6 +18,8 @@ Why it's built this way:
 - **Each tier can be replaced alone.** Another robot changes tier 1 and its profile. A real robot replaces tier 1. Both are worked through file by file in [porting.md](porting.md).
 - **A crash stays local, and every layer stops the robot safely.** Kill the planner, and the skills stop the robot. Kill the skills, and the base stops the wheels.
 
+To follow single messages through the system step by step (an image becoming wheel speeds, a goal and its status, a load, a crash), see the sequence diagrams in [message_flow.md](message_flow.md).
+
 ## Who talks to whom
 
 ```mermaid

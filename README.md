@@ -57,7 +57,7 @@ The mission, read straight off the tree:
        3. Deliver the stone   the branch for the carried colour: GoTo <its tag> → Unload
 ```
 
-The full tree, the node types, and a lap with real log lines: [docs/behavior_tree.md](docs/behavior_tree.md). The tiers, topics, message formats, timing and crash behaviour: [docs/architecture.md](docs/architecture.md).
+The full tree, the node types, and a lap with real log lines: [docs/behavior_tree.md](docs/behavior_tree.md). The tiers, topics, message formats, timing and crash behaviour: [docs/architecture.md](docs/architecture.md). Single messages followed step by step, as sequence diagrams: [docs/message_flow.md](docs/message_flow.md).
 
 ## The world
 
@@ -308,7 +308,8 @@ All world dimensions are in [world/config.py](world/config.py). The robot softwa
 | [tests/](tests/) | behaviour-tree, skill, hardware and tiering-rule tests |
 | [docs/architecture.md](docs/architecture.md) | the tiers, processes, topics, messages, timing, hand-over, safety layers |
 | [docs/behavior_tree.md](docs/behavior_tree.md) | the tree, node types, a lap in log lines, how it knows it's close enough, how the skills steer, known limitations |
+| [docs/message_flow.md](docs/message_flow.md) | sequence diagrams: one image to the wheels, a goal and its status, a load, a crash, a log line |
 | [docs/porting.md](docs/porting.md) | moving to another robot: what changes, before vs. after the refactor |
-| [docs/images/](docs/images/) | pictures used in the docs |
+| [docs/images/](docs/images/) | pictures used in the docs; `make_sequences.py` draws the `seq_*.svg` diagrams from the code |
 
 The diagrams in `docs/` are Mermaid. GitHub draws them. In VS Code, install the *Markdown Preview Mermaid Support* extension and open the preview (⇧⌘V).
