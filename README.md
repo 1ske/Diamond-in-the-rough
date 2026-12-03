@@ -2,7 +2,7 @@
 
 A Pioneer P3DX robot in CoppeliaSim that finds its way **without a map**, using only AprilTags seen by one camera. It drives to the rock pile, gets a random stone (red, green or blue), takes it through the door to the bucket of that colour, and repeats until the pile is empty. On the way it **drives around obstacles** (Braitenberg avoidance with a ring of range sensors), and when its **battery** runs low it goes to the charger first.
 
-The goal is **understandability**. Every decision can be traced to one node in a small behaviour tree and to one line in CoppeliaSim's log window.
+Every decision can be traced to one node in a small behaviour tree and to one line in CoppeliaSim's log window.
 
 - **The order** (rocks, load, deliver) is the mission Sequence in `build_tree()` in [planner/mission.py](planner/mission.py).
 - **The priorities** are the tree's top Fallback: *Recharge* comes before the mission, so a low battery interrupts whatever the robot is doing. Obstacles are not a decision: the drive skill steers round them as a reflex.
@@ -11,7 +11,7 @@ The goal is **understandability**. Every decision can be traced to one node in a
 - **The parts** are three tiers of small processes that only talk through an MQTT broker ([docs/architecture.md](docs/architecture.md)). Sensing and acting are separate, and the behaviour tree only decides; it never steers.
 - **Another robot** needs only a profile file and a scene: [docs/porting.md](docs/porting.md). Proven with a second robot, the DR20.
 
-This is a simplified restart of `Logistics-Env-Robotics`, which uses the same world layout.
+The project succeeds `Logistics-Env-Robotics` and uses the same world layout.
 
 **Contents:** [How it works](#how-it-works) · [The world](#the-world) · [How it reads a tag](#how-it-reads-a-tag-nothing-is-trained) · [How it steers](#how-it-steers-to-a-tag) · [How it knows it's close enough](#how-it-knows-its-close-enough) · [How it avoids obstacles](#how-it-avoids-obstacles-braitenberg) · [Losing a tag](#losing-a-tag-and-finding-it-again) · [The battery](#the-battery-and-the-charger) · [Setup](#setup) · [Run it](#run-it) · [Another robot](#another-robot) · [Configuration](#configuration) · [Tuning](#tuning) · [Rebuilding the world](#rebuilding-the-world) · [Tests](#tests) · [Troubleshooting](#troubleshooting) · [Files](#files)
 
@@ -143,7 +143,7 @@ Far from obstacles this is the plain visual servoing from [How it steers](#how-i
 [skills] goal 9: approach_tag SUCCESS (0.80 m from tag 2)
 ```
 
-**Why one reflex and not a tree branch:** an earlier version had "Obstacle in the way? → go around it" in the tree, switching between a drive skill (steer at the tag, which is at the cylinder) and an avoid skill (steer away). Every switch flipped the steering, so the robot zig-zagged round the cylinder and kept losing its tag. Summing both in one controller is what Braitenberg vehicles do, and it goes round in one arc. In test runs: about 9–10 s per pass, the body at least 10 cm from the cylinder.
+**Why a reflex rather than a tree branch:** an earlier version had "Obstacle in the way? → go around it" in the tree, switching between a drive skill (steer at the tag, which is at the cylinder) and an avoid skill (steer away). Every switch flipped the steering, so the robot zig-zagged round the cylinder and kept losing its tag. Summing both in one controller is what Braitenberg vehicles do, and it goes round in one arc. In test runs: about 9–10 s per pass, the body at least 10 cm from the cylinder.
 
 ## Losing a tag (and finding it again)
 Going round the cylinder, the tag can leave the camera's view. Three things handle that:
@@ -204,7 +204,7 @@ mosquitto_sub -v -t 'perception/#' -t 'skills/#' -t 'robot/cmd/#' -t 'robot/sens
 This shows every message except the camera images, which are binary. The topics and their contents are listed in [docs/architecture.md](docs/architecture.md#who-talks-to-whom).
 
 ### Running the parts by hand
-Each process can run on its own, which is handy for experiments:
+Each process can also be run on its own:
 
 ```bash
 .venv/bin/python -m hardware.sim_console     # add --no-start to wait for you to press play

@@ -18,8 +18,8 @@ What makes this an actuator and nothing more:
 
 It uses ground truth (where the pile and buckets are) to decide if the robot is close enough.
 That is the simulator playing physics: a real gripper has no such check, it just grabs or misses.
-The ground truth never leaves this process, except in the log lines, which are the simulator's
-narration for you. No robot software reads them.
+The ground truth never leaves this process, except in the log lines, which are for the operator.
+No robot software reads them.
 """
 import math
 import queue

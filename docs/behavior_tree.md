@@ -5,7 +5,7 @@ The behaviour tree is **tier 3, the planner** ([planner/](../planner/)). It deci
 ## The mission in two sentences
 If the battery is low, charge it first. Otherwise: go to the rocks, get a stone, take it to the bucket of its colour, repeat.
 
-Those sentences *are* the tree, built in `build_tree()` in [planner/mission.py](../planner/mission.py):
+The tree implements these two sentences directly, in `build_tree()` in [planner/mission.py](../planner/mission.py):
 
 ```python
 def build_tree():
@@ -50,7 +50,7 @@ Plus one number shared with the skills, in [common/topics.py](../common/topics.p
 Obstacles are not the planner's business at all: the drive skill steers round them by itself.
 No speeds, no gains, no robot sizes. Those are in the robot profile ([robots/pioneer_p3dx.toml](../robots/pioneer_p3dx.toml)), which the planner never reads.
 
-## Behaviour trees in 1 minute
+## Behaviour tree basics
 The tree is *ticked* 10 times per second, starting at the root. Every node answers **SUCCESS**, **FAILURE** or **RUNNING** (not done yet, tick me again).
 
 | Node | Symbol | Rule |
@@ -61,7 +61,7 @@ The tree is *ticked* 10 times per second, starting at the root. Every node answe
 | **Skill** (an Action) | ▭ | Asks the skills process to run one skill, and answers with the status the skill reports. |
 | **Repeat** | ↻ | When its child succeeds, start it again. |
 
-The engine is under 200 lines, a third of them comments: [planner/bt.py](../planner/bt.py).
+The engine is implemented in [planner/bt.py](../planner/bt.py) (under 200 lines).
 
 ## Inputs and outputs: why there is no blackboard any more
 A classic behaviour tree shares one *blackboard*: a dict that every node can read *and write*. Earlier versions of this robot did that. The sensor readings and the motor command lived in the same dict, so any node could change anything. A drive action wrote `bb["cmd"] = (v, w)`, and a hand-over wrote `bb["cargo_cmd"]` in one method and read `bb["cargo"]` in another.
@@ -122,7 +122,7 @@ flowchart TD
     A --> DR["▭ Drive to ROCKS<br/>skill: approach_tag(tag=1, stop_at=1.25)<br/>(Braitenberg: to the tag, round obstacles)"]
 ```
 
-It reads as one sentence: *"Am I there? If not: have I seen it lately? Then drive to it. Otherwise look for it."*
+In words: *"Am I there? If not: have I seen it recently? Then drive to it. Otherwise look for it."*
 
 - **There is no avoidance node.** Going round obstacles is a reflex of the drive skill, a Braitenberg vehicle: the tag pulls, obstacles push, summed on every tick. An earlier version had "Obstacle in the way? → go around it" here, switching between two skills; each switch flipped the steering, and the robot zig-zagged round the cylinder. See [README](../README.md#how-it-avoids-obstacles-braitenberg).
 - **"Seen ROCKS?" looks back 10 s,** not only at the current image. When the tag leaves the camera's view while the robot goes round the cylinder, the condition stays true and the *same* drive goal keeps running, steering by where the tag was last seen. Only after 10 s does the tree move on to Search.
@@ -220,7 +220,7 @@ While the condition says *no*, the GoTo Fallback moves on to **Approach** (drive
 The robot can't check that it really is close enough. It asks for the hand-over and waits for the cargo sensor. The simulated gripper ([hardware/gripper.py](../hardware/gripper.py)) only works if the robot is really within 1.2 m of the pile or bucket.
 
 ## How the skills steer
-Moved out of the tree: this is tier 2 now, in [skills/skills.py](../skills/skills.py). Every number below comes from the `[skills]` section of the robot profile (here the Pioneer's).
+Steering is not part of the tree; it is tier 2, in [skills/skills.py](../skills/skills.py). Every number below comes from the `[skills]` section of the robot profile (here the Pioneer's).
 
 ![How the robot steers to the tag: keep the tag in the middle of the image, slow down when close](images/how_steer.svg)
 

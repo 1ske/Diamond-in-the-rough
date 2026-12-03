@@ -88,7 +88,7 @@ Every message has the same envelope ([common/msg.py](../common/msg.py)):
 | `seq` | a per-topic counter of the sender, to spot dropped messages |
 | `src` | name of the sending process |
 
-There is no simulation time in the envelope on purpose: a real robot can't read the simulator's clock, so the robot's code only uses its own clock.
+The envelope deliberately carries no simulation time: a real robot can't read the simulator's clock, so the robot's code only uses its own clock.
 
 Camera images are binary: the same envelope as a JSON header, then the JPEG.
 
@@ -116,8 +116,8 @@ The world's coordinates are only in [world/config.py](../world/config.py), which
 ## The robot profile
 Every number that depends on *which robot* this is lives in one TOML file: [robots/pioneer_p3dx.toml](../robots/pioneer_p3dx.toml) (or [robots/dr20.toml](../robots/dr20.toml)), picked with `ROBOT=…`. Tier 1 reads its sections (`[sim]` object paths, `[base]`, `[camera]`, `[gripper]`, `[cargo_sensor]`, `[range_sensor]`, `[imu]`, `[battery]`). Tier 2 reads `[skills]` (speed limits, gains, hand-over times). The scene builder reads `[scene]`. **The planner reads none of it.** Loader: [common/profile.py](../common/profile.py).
 
-## Tier 2: skills, "ROS actions, minimal"
-A skill is a small controller with a goal in and a status out, like a ROS action without ROS:
+## Tier 2: skills as goal-based actions
+A skill is a small controller with a goal in and a status out, modelled on a ROS action but without ROS:
 
 ![The planner sends a goal, the skills answer with a status, until the goal is done and the next one comes](images/seq_deciding.svg)
 
@@ -141,14 +141,14 @@ The robot has no real gripper. In simulation, [hardware/gripper.py](../hardware/
 
 The gripper **publishes nothing and remembers nothing.** Whether a load worked, the robot learns from [hardware/cargo_sensor.py](../hardware/cargo_sensor.py). That driver looks at the world: is a stone attached to the robot, and what colour is it? It reads the colour from the shape, not from the stone's name or from the gripper. If the two ever disagreed, the robot would believe the sensor. And because nothing is stored, a simulation restart needs no special case: the next reading is simply "nothing".
 
-The gripper does use ground truth (where the pile and buckets are) to decide if the robot is close enough. That is the simulator playing physics; a real gripper just grabs or misses. That knowledge never leaves the gripper process, except in its log lines, which are the simulator's narration for you.
+The gripper does use ground truth (where the pile and buckets are) to decide if the robot is close enough. That is the simulator playing physics; a real gripper just grabs or misses. That knowledge never leaves the gripper process, except in its log lines, which are for the operator and are read by no robot software.
 
 The behaviour tree decides **when** to load and unload. The load / unload skill does it and checks the sensor. The world decides **which** stone the robot gets.
 
 ## Timing
 | Process | Rate | Why |
 |---|---|---|
-| camera | ≤ 20 Hz: one image per 50 ms simulation step | paced on purpose (see below) |
+| camera | ≤ 20 Hz: one image per 50 ms simulation step | paced to the simulation step (see below) |
 | perception | once per image, newest only | if it falls behind, older images are dropped, never queued |
 | cargo_sensor | 5 readings/s, published on change and every 1 s | a stone changes rarely |
 | range_sensor | ≤ 10 sweeps/s (measured 7–8 next to a busy GUI simulator) | one remote-API call per sensor, 6 per sweep |
@@ -161,7 +161,7 @@ The behaviour tree decides **when** to load and unload. The load / unload skill 
 
 The control loop is camera → perception → skills → base, two MQTT hops after perception. The planner sits *above* that loop: it changes the goal, not the speed. Before the split, the 10 Hz tree tick was part of every steering update.
 
-### What splitting the hardware bought: measured
+### Effect of splitting the hardware: measurements
 Before, one *bridge* process did everything in one loop: camera, wheels, cargo and log lines, all over a single CoppeliaSim connection. Measured on a headless simulator on a MacBook:
 
 | | One bridge loop (before) | Separate drivers (after) |
@@ -171,7 +171,7 @@ Before, one *bridge* process did everything in one loop: camera, wheels, cargo a
 
 The JPEG encoding was *not* the problem (about 2 ms). The problem was that **every remote-API call is a round trip to CoppeliaSim's main thread** (about 15 ms in real-time mode), and one loop made all of them one after the other.
 
-**An honest caveat:** in simulation, CoppeliaSim still serves *all* connections from that one main thread, so it remains a shared "hardware bus". A camera driver fetching images flat out made the base's motor calls wait 50 ms (vs. under 1 ms alone). That's why the camera is paced to one image per simulation step. On a real robot, the camera and the motor board are separate devices, and the split decouples them completely.
+**Caveat:** in simulation, CoppeliaSim still serves *all* connections from that one main thread, so it remains a shared "hardware bus". A camera driver fetching images flat out made the base's motor calls wait 50 ms (vs. under 1 ms alone). That's why the camera is paced to one image per simulation step. On a real robot, the camera and the motor board are separate devices, and the split decouples them completely.
 
 ## Starting, stopping, crashing
 - **[run.py](../run.py)** starts Mosquitto if no broker is listening on `MQTT_PORT`, then the processes 0.5 s apart, **bottom tier first**: `sim_console` (starts the sim) → `base` → `gripper` → `cargo_sensor` → `imu` → `range_sensor` → `battery` → `camera` → `perception` → `skills` → `planner`. Actuators come before whatever commands them, producers before their consumers, and the decision-maker last. Ctrl-C (or `kill`) stops them in reverse order, so the base, which stops the wheels on exit, goes last. If one process exits, the others keep running.

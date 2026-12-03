@@ -2,9 +2,9 @@
 
     .venv/bin/python docs/images/make_sequences.py
 
-Kept simple on purpose: one arrow per message, labelled in plain words, with its topic as a small
-yellow tag. Topic names come from common/topics.py, the few numbers from the planner and the
-Pioneer profile, so re-run it after changing those.
+One arrow per message, labelled with its meaning, with its topic as a small yellow tag. Topic
+names come from common/topics.py, the few numbers from the planner and the Pioneer profile, so
+re-run it after changing those.
 """
 import pathlib
 import sys
