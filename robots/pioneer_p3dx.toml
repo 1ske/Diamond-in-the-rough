@@ -7,6 +7,8 @@
 #   [scene]         world/add_robot.py: which model to load and where to mount the camera
 #   [base]          hardware.base          [camera]        hardware.camera
 #   [gripper]       hardware.gripper       [cargo_sensor]  hardware.cargo_sensor
+#   [range_sensor]  hardware.range_sensor (and world/add_robot.py, which mounts the sensors)
+#   [imu]           hardware.imu           [battery]       hardware.battery
 #   [skills]        tier 2: speed limits and gains for this robot
 name = "Pioneer P3DX"
 
@@ -15,6 +17,7 @@ robot = "/PioneerP3DX"
 camera = "/PioneerP3DX/camera"
 left_motor = "/PioneerP3DX/leftMotor"
 right_motor = "/PioneerP3DX/rightMotor"
+range_sensor = "/PioneerP3DX/range_{}"   # range_0, range_1, ... in the order of [range_sensor] angles
 
 [scene]
 model = "models/robots/mobile/pioneer p3dx.ttm"
@@ -34,6 +37,33 @@ fov = 1.047                   # rad (60 deg), for the larger image dimension
 rate_hz = 20                  # at most one image per 50 ms simulation step
 jpeg_quality = 90
 
+[range_sensor]
+# A ring of proximity sensors (like the P3DX's sonars), each a cone looking out from the body.
+# Mounted on the edge of the body, so a reading is the gap between the body and the obstacle.
+angles = [75, 45, 20, -20, -45, -75]   # degrees, 0 = straight ahead, + = left; no sensor dead ahead
+body_half_length = 0.26       # m: the body edge in front (the sensors sit on an ellipse through it)
+body_half_width = 0.21        # m: the body edge at the side (wheels included)
+height = 0.15                 # m above the ground
+tilt = 0.12                   # rad (~7 deg) down: sees low things (the rock pile) too; the floor isn't detectable
+max_range = 1.0               # m: nothing nearer -> null
+cone_angle = 0.70             # rad (40 deg), full opening angle of each cone: the ±20° pair meets straight ahead
+rate_hz = 10
+
+[imu]
+rate_hz = 20
+
+[battery]
+# A simulated battery. It drains with how fast the robot is *measured* to move, and charges on the
+# charging pad (only while standing still). Level 1.0 = full, 0.0 = empty: the wheels stop.
+start_level = 1.0             # the BATTERY_START environment variable overrides it (for tests)
+idle_drain = 0.00125          # per second, always (electronics)
+drain_per_speed = 0.015       # per second per m/s of forward speed
+drain_per_turn = 0.005        # per second per rad/s of turning
+charge_rate = 0.05            # per second on the pad
+charger_reach = 0.60          # m: the robot's centre must be this close to the pad's centre (it may arrive at an angle)
+charge_max_speed = 0.02       # m/s: faster than this and it doesn't charge
+rate_hz = 5
+
 [gripper]
 # The simulated hand-over plays physics: it only works this close to the pile / bucket centre.
 reach = 1.2                   # m from the robot's origin
@@ -48,8 +78,18 @@ max_speed = 0.35              # m/s
 min_speed = 0.05              # m/s: never slower while approaching, so the robot arrives
 max_turn = 1.0                # rad/s
 slow_down = 0.8               # speed = slow_down * (distance - stop_at), between min and max
-turn_gain = 1.0               # rad/s of turn per unit of x_err (x_err = 1: tag at the image edge)
-turn_first = 0.5              # |x_err| at which forward speed drops to 0: turn first, then drive
-search_turn = 0.5             # rad/s while searching (left turn)
+bearing_gain = 1.5            # rad/s of turn per rad of bearing: how hard the tag pulls
+turn_smoothing = 0.3          # 0..1: each tick the turn rate moves this much of the way to the new value
+turn_first = 0.3              # rad: in open space, a tag further off than this is turned to on the spot first
+search_turn = 0.5             # rad/s while searching, turning on the spot
+search_speed = 0.20           # m/s while searching moves to look from somewhere else
+search_wander = 4.0           # s: a search that found nothing moves this long (x the lap number), then looks again
+search_timeout = 90.0         # s: still not found -> FAILURE
 handover_time = 3.0           # s standing still while a stone is loaded / unloaded
 handover_timeout = 8.0        # s: no confirmation from the cargo sensor by then -> FAILURE
+# obstacle avoidance (Braitenberg): the range sensors push the robot away, all the time
+avoid_range = 0.65            # m: a sensor starts to feel something nearer than this (a gentle arc, a tight berth)
+avoid_min = 0.20              # m: at or below this gap a sensor feels it fully
+avoid_turn = 1.5              # rad/s of turn when the push is full (stronger than the tag's pull up close)
+dock_margin = 0.70            # m: within stop_at + this of its tag, what is ahead is the goal: not avoided
+charge_timeout = 5.0          # s on "charge" without the battery saying it charges -> FAILURE

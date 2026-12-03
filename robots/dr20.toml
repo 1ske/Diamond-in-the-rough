@@ -11,6 +11,7 @@ robot = "/dr20"
 camera = "/dr20/camera"
 left_motor = "/dr20/leftWheelJoint_"
 right_motor = "/dr20/rightWheelJoint_"
+range_sensor = "/dr20/range_{}"
 
 [scene]
 model = "models/robots/mobile/dr20.ttm"
@@ -30,6 +31,29 @@ fov = 1.309                   # rad (75 deg; Pioneer: 60 deg)
 rate_hz = 20
 jpeg_quality = 90
 
+[range_sensor]
+angles = [75, 45, 20, -20, -45, -75]
+body_half_length = 0.12       # m (Pioneer: 0.26)
+body_half_width = 0.15        # m, wheels included (Pioneer: 0.21)
+height = 0.12                 # m above the ground
+tilt = 0.12
+max_range = 1.0
+cone_angle = 0.70
+rate_hz = 10
+
+[imu]
+rate_hz = 20
+
+[battery]
+start_level = 1.0
+idle_drain = 0.00125
+drain_per_speed = 0.015
+drain_per_turn = 0.005
+charge_rate = 0.05
+charger_reach = 0.60
+charge_max_speed = 0.02
+rate_hz = 5
+
 [gripper]
 reach = 1.2
 carry_position = [-0.05, 0.0, 0.15]   # on its top plate
@@ -43,8 +67,17 @@ max_speed = 0.30              # m/s: a smaller robot, a little slower than the P
 min_speed = 0.05
 max_turn = 1.0
 slow_down = 0.8
-turn_gain = 1.0
-turn_first = 0.5
+bearing_gain = 1.5
+turn_smoothing = 0.3
+turn_first = 0.3
 search_turn = 0.5
+search_speed = 0.18
+search_wander = 4.0
+search_timeout = 90.0
 handover_time = 3.0
 handover_timeout = 8.0
+avoid_range = 0.55            # a smaller robot: it can pass a little closer
+avoid_min = 0.20
+avoid_turn = 1.5
+dock_margin = 0.70
+charge_timeout = 5.0

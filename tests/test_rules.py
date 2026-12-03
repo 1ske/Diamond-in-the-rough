@@ -1,6 +1,6 @@
 """The tiering rules, checked on the source code (no simulator needed).
 
-    tier 3  planner/      decides: reads percepts, sends skill goals
+    tier 3  planner/      decides: hears only tier 2 (skills/state, skills/status), sends skill goals
     tier 2  skills/       controls: percepts + goal -> twist / gripper commands
     tier 1  hardware/     drivers: the only code that touches the robot (here: the simulator)
             perception/   images -> tag sightings (pure processing, no tier above or below)
@@ -80,9 +80,19 @@ def test_the_planner_imports_no_skill_internals_and_no_driver():
         assert not imports(src) & {"skills", "hardware", "perception"}, f"{path} imports another tier's code"
 
 
-def test_the_planner_only_reads_percepts_and_sends_goals():
+def test_the_planner_only_talks_to_tier_2():
+    """Strict layers: tier 3 hears only tier 2 (skills/state, skills/status) and only speaks to it
+    (skills/goal). No sensor, perception or actuator topic: those belong to the tiers below."""
     used = set().union(*(topics_used(src) for _, src in sources("planner")))
-    assert used <= {"TAGS", "CARGO", "SKILL_STATUS", "SKILL_GOAL", "TAG_FRESH_S"}, used
+    assert used <= {"SKILL_STATE", "SKILL_STATUS", "SKILL_GOAL", "TAG_FRESH_S", "TAG_MEMORY_S"}, used
+
+
+def test_only_the_skills_tell_the_planner_anything():
+    for folder in ["hardware", "perception", "common"]:
+        for path, src in sources(folder):
+            if path.name == "topics.py":
+                continue
+            assert not topics_used(src) & {"SKILL_STATE", "SKILL_STATUS"}, f"{path} talks to the planner"
 
 
 def test_the_planner_doesnt_depend_on_the_robot():
@@ -117,7 +127,7 @@ def test_every_topic_is_declared_in_the_contract():
 
 
 def test_every_robot_profile_has_every_section():
-    sections = {"sim", "scene", "base", "camera", "gripper", "cargo_sensor", "skills"}
+    sections = {"sim", "scene", "base", "camera", "gripper", "cargo_sensor", "range_sensor", "imu", "battery", "skills"}
     for path in sorted(profile.ROBOTS.glob("*.toml")):
         p = profile.load(path.stem)
         assert sections <= set(p), f"{path.name} lacks {sections - set(p)}"

@@ -4,9 +4,11 @@
 
 Subscribes robot/camera/rgb, publishes perception/tags once per image (also when it sees nothing,
 so the listener knows the information is fresh):
-    {"tags": [{"id": 1, "x_err": -0.12, "distance": 1.84}]}
+    {"tags": [{"id": 1, "x_err": -0.12, "bearing": 0.06, "distance": 1.84}]}
 
   x_err     where the tag is left/right in the image: -1 = left edge, 0 = centre, +1 = right edge
+  bearing   the same as an angle: radians from straight ahead, + = left (the robot turns left by
+            this much to face the tag). From the pinhole camera: bearing = -atan((cx - w/2) / f)
   distance  from the tag's apparent size (pinhole camera):
                 f        = (image_width / 2) / tan(FOV / 2)       focal length in pixels
                 distance = f * TAG_SIZE / height_px
@@ -29,7 +31,7 @@ TAG_SIZE = 0.30            # m, outer black square, as printed
 
 
 def detect(detector, bgr, fov):
-    """-> list of {id, x_err, distance} for every tag in the image."""
+    """-> list of {id, x_err, bearing, distance} for every tag in the image."""
     h, w = bgr.shape[:2]
     f = (max(w, h) / 2) / math.tan(fov / 2)        # the sim's FOV is for the larger dimension
     corners, ids, _ = detector.detectMarkers(cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY))
@@ -43,6 +45,7 @@ def detect(detector, bgr, fov):
         tags.append({
             "id": int(tag_id),
             "x_err": round((cx - w / 2) / (w / 2), 3),
+            "bearing": round(-math.atan((cx - w / 2) / f), 4),
             "distance": round(float(f * TAG_SIZE / height_px), 3),
         })
     return tags

@@ -1,15 +1,20 @@
-"""Put the robot into the world: a stock CoppeliaSim robot model with one forward camera.
+"""Put the robot into the world: a stock CoppeliaSim robot model with one forward camera and a
+ring of range sensors.
 
 Usage (after world/build_world.py):
     python world/add_robot.py --save world/diamond_world.ttt                          # the Pioneer
     python world/add_robot.py --robot dr20 --save world/diamond_world_dr20.ttt       # another robot
 
-Which model, and where the camera goes, come from the robot profile (robots/<robot>.toml,
-sections [sim], [scene] and [camera]). Changes to the stock model:
+Which model, and where the camera and range sensors go, come from the robot profile
+(robots/<robot>.toml, sections [sim], [scene], [camera] and [range_sensor]). Changes to the stock model:
   * its scripts are removed (e.g. the Pioneer's Braitenberg demo): our software drives it;
-  * its own sensors (sonars, infrared, cameras) are removed: the robot only uses our camera;
+  * its own sensors (sonars, infrared, cameras) are removed: the robot only uses ours;
   * a camera (vision sensor) is mounted on the front, with a small script that opens a floating
-    view of the camera image whenever the simulation runs.
+    view of the camera image whenever the simulation runs;
+  * range sensors (proximity-sensor cones, like sonars) are mounted on the edge of the body, one
+    per angle in [range_sensor], each looking out from the robot's centre, tilted a little down;
+  * the robot is made "not detectable", so its sensors never see the robot itself, nor a stone
+    riding on it.
 The robot starts where world/config.py says (ROBOT_SPAWN): that's the world's business, not the
 robot's. Re-running replaces any robot from any profile, so a scene has exactly one robot.
 """
@@ -45,6 +50,30 @@ def remove_old_robots(sim):
             sim.removeModel(old)
 
 
+def add_range_sensors(sim, bot, p, z):
+    """One cone per angle, on the body's outline (an ellipse through the front and side edges),
+    looking out along the angle and tilted down by `tilt`, so it also sees low things like the
+    rock pile (the floor itself isn't detectable). A proximity sensor looks along its own +z axis."""
+    cfg = p["range_sensor"]
+    a, b = cfg["body_half_length"], cfg["body_half_width"]
+    for i, deg in enumerate(cfg["angles"]):
+        th, t = math.radians(deg), cfg["tilt"]
+        c, s = math.cos(th), math.sin(th)
+        r = 1 / math.sqrt((c / a) ** 2 + (s / b) ** 2)       # where the ray from the centre leaves the body
+        sensor = sim.createProximitySensor(
+            sim.proximitysensor_cone, 16, 4,                   # 4: don't draw the detection volume
+            [32, 32, 1, 8, 0, 0, 0, 0],
+            [0, cfg["max_range"], 0, 0, 0, 0, 0, 0, 0, cfg["cone_angle"], 0, 0, 0, 0, 0])
+        sim.setObjectAlias(sensor, p["sim"]["range_sensor"].format(i).rsplit("/", 1)[1])
+        sim.setObjectParent(sensor, bot, False)
+        # columns = the sensor's x, y, z axes in the robot frame: z out along the angle, tilted
+        # down by t; x level and sideways; y = z cross x (up, leaning out)
+        ct, st = math.cos(t), math.sin(t)
+        sim.setObjectMatrix(sensor, [-s, c * st, c * ct, r * c,
+                                     c, s * st, s * ct, r * s,
+                                     0, ct, -st, cfg["height"] - z], bot)
+
+
 def add_robot(sim, p):
     remove_old_robots(sim)
     bot = sim.loadModel(sim.getStringParam(sim.stringparam_resourcesdir) + "/" + p["scene"]["model"])
@@ -74,12 +103,18 @@ def add_robot(sim, p):
                               1, 0, 0, 0,
                               0, 1, 0, p["scene"]["camera_height"] - z], bot)
 
+    add_range_sensors(sim, bot, p, z)
+    sim.setBoolProperty(bot, "model.notDetectable", True)   # its own sensors must not see it
+
     script = sim.createScript(sim.scripttype_simulation, FLOATING_VIEW_LUA, 0, "lua")
     sim.setObjectAlias(script, "FloatingView")
     sim.setObjectParent(script, cam, False)
     for key in ("robot", "camera", "left_motor", "right_motor"):     # the profile must match the scene
         sim.getObject(p["sim"][key])
-    print(f"{p['name']} added at ({x}, {y}), heading {math.degrees(heading):.0f} deg; camera {w}x{h}")
+    for i in range(len(p["range_sensor"]["angles"])):
+        sim.getObject(p["sim"]["range_sensor"].format(i))
+    print(f"{p['name']} added at ({x}, {y}), heading {math.degrees(heading):.0f} deg; camera {w}x{h}; "
+          f"{len(p['range_sensor']['angles'])} range sensors")
     return bot
 
 

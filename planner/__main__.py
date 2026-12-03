@@ -2,14 +2,15 @@
 
     python -m planner
 
-    subscribes  perception/tags      tag sightings
-                robot/sensors/cargo  what the robot carries
-                skills/status        how the current skill is doing
+    subscribes  skills/state           what the robot senses: tags seen, cargo, battery
+                skills/status          how the current skill is doing
+    Both come from tier 2. The planner reads no sensor and no perception itself: every message it
+    gets or sends goes to or from the tier right below it (tests/test_rules.py checks that).
     publishes   skills/goal          {goal_id, skill, params}, every tick
                 log/planner          one line per status change in the tree
 
 Each tick (TICK_HZ times per second): sense -> decide -> send
-    sense   copy the newest messages into a read-only Percepts snapshot
+    sense   copy the newest skills/state and skills/status into a read-only Percepts snapshot
     decide  tick the tree with it
     send    the running leaf's goal on skills/goal. No skill leaf running (e.g. the mission
             failed) -> the stand_still goal. Sending it every tick keeps the skills' lease alive:
@@ -39,24 +40,20 @@ def next_goal(tree):
 def main():
     bus = Bus("planner")
     lock = threading.Lock()
-    seen, inbox = {}, {"cargo": None, "skill": None}          # the MQTT thread writes
+    seen, inbox = {}, {"cargo": None, "skill": None, "battery": None}   # the MQTT thread writes
 
-    def on_tags(topic, env, blob):
-        now = time.time()
-        with lock:
-            for t in env["data"]["tags"]:
-                seen[t["id"]] = Sighting(now, t["x_err"], t["distance"])
-
-    def on_cargo(topic, env, blob):
-        with lock:
-            inbox["cargo"] = env["data"]["stone"]
+    def on_state(topic, env, blob):
+        now, d = time.time(), env["data"]
+        with lock:                                # ages -> times on our own clock
+            seen.clear()
+            seen.update({int(k): Sighting(now - t["age"], t["x_err"], t["distance"]) for k, t in d["tags"].items()})
+            inbox["cargo"], inbox["battery"] = d["cargo"], d["battery"]
 
     def on_status(topic, env, blob):
         with lock:
             inbox["skill"] = dict(env["data"], t=time.time())
 
-    bus.subscribe(topics.TAGS, on_tags)
-    bus.subscribe(topics.CARGO, on_cargo)
+    bus.subscribe(topics.SKILL_STATE, on_state)
     bus.subscribe(topics.SKILL_STATUS, on_status)
     bus.start()
 
@@ -66,14 +63,15 @@ def main():
         bus.log(f"{node.path}: {old.value if old else 'start'} → {new.value}")
 
     tree = BehaviorTree(build_tree(), on_change)
-    bus.log("mission: GoTo ROCKS → load a stone → deliver it to the bucket of its colour → repeat")
+    bus.log("mission: GoTo ROCKS → load a stone → deliver it to the bucket of its colour → repeat; "
+            "battery low → GoTo CHARGER and charge first")
     print(tree.ascii(), flush=True)
 
     period, failed = 1.0 / TICK_HZ, False
     while True:
         t0 = time.time()
         with lock:                                                            # sense
-            p = Percepts.snapshot(t0, seen, inbox["cargo"], inbox["skill"])
+            p = Percepts.snapshot(t0, seen, inbox["cargo"], inbox["skill"], inbox["battery"])
         if not failed and tree.tick(p) == Status.FAILURE:                     # decide
             bus.log("mission FAILED (the line above says which node gave up); standing still")
             failed = True

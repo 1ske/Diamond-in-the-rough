@@ -13,6 +13,9 @@ The pattern to look for: before, robot details were spread across the hardware c
 | Object names in the scene | hard-coded `"/PioneerP3DX/…"` in the bridge and the scene builder | `[sim]` in the profile |
 | Model and camera mount | `world/config.py` | `[scene]`, `[camera]` in the profile |
 | Steering law | `agent/behavior.py` (the BT's leaves) | `skills/skills.py` |
+| Range sensors: where they sit, how far they see | (didn't exist) | `[range_sensor]` in the profile (also read by `world/add_robot.py`, which mounts them) |
+| Battery: drain and charge rates | (didn't exist) | `[battery]` in the profile |
+| Avoidance, heading-back and search gains | (didn't exist) | `[skills]` in the profile |
 
 ---
 
@@ -109,4 +112,7 @@ These ties are still there. Each is a deliberate choice, but you should know whe
 5. **`approach_tag` assumes the camera is fixed to the body, facing forward,** so "tag right of centre" means "turn right". A camera on a pan-tilt head, or mounted sideways, breaks that assumption: that's a tier 2 change.
 6. **The simulated drivers know the world builder's names**: `Gem_*` stones, `/World/Pile`, `Drop_*` dummies. That's fine inside tier 1, which is "the robot plus the simulated physics", but a differently built world needs the drivers to follow.
 7. **In simulation, all drivers share CoppeliaSim's main thread.** Splitting them made each driver independent in *our* code, but they still queue at the simulator: a busy camera slows the wheels a little (measured in [architecture.md](architecture.md#what-splitting-the-hardware-bought-measured)). On a real robot this coupling disappears.
-8. **The planner still assumes there *is* a cargo colour and that search means turning on the spot.** Both are fine for wheeled and legged robots alike, but a robot that can't turn in place would need a different `search_turn` skill. The planner's goal names stay the same.
+8. **The planner still assumes there *is* a cargo colour and that search means turning on the spot.** Both are fine for wheeled and legged robots alike, but a robot that can't turn in place would need a different `search` skill. The planner's goal names stay the same.
+9. **`avoid_range` (0.65 m) is a gap from the body**, because the range sensors sit on the body's edge (`body_half_length`, `body_half_width` in `[range_sensor]`). So it means about the same on the Pioneer and the DR20. A much faster or heavier robot needs a bigger range, to start curving away earlier.
+10. **The range sensors are simulated cones on an ellipse, tilted down, and the simulated floor is invisible to them.** A real robot's sonars or IR sensors sit where they sit: list their angles in `[range_sensor]` and make `hardware/range_sensor.py` read them. The message (`angles` + `ranges`) stays the same, so the skills and the planner don't change. Real sonars are noisy and see things a cone doesn't (and the other way round): expect to retune `avoid_range` and `avoid_min`.
+11. **The battery is simulated physics.** On a real robot, `hardware/battery.py` would read the real battery's voltage or charge and the charger's "charging" line, and publish the same `{level, charging}`. The drain numbers in `[battery]` would go away.

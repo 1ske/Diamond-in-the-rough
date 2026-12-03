@@ -13,6 +13,8 @@ about tags or stones. It enforces two safety rules itself, whoever is commanding
   * limits: no wheel ever turns faster than max_wheel_speed from the robot profile;
   * watchdog: if no twist arrives for `watchdog` seconds, the wheels stop. If whatever drives
     the robot crashes or hangs, the robot halts instead of driving on blindly.
+And it obeys physics: when the battery (hardware/battery.py) reads empty, the motors get no power
+and the wheels stop, whatever is commanded.
 
 Loop: rate_hz (50) times per second, apply the newest twist. Wheel geometry and limits come from
 the robot profile ([base] in robots/<robot>.toml).
@@ -49,19 +51,25 @@ def main():
               simlib.handle(sim, p["sim"]["right_motor"], "base"))
 
     lock = threading.Lock()
-    newest = {"v": 0.0, "w": 0.0, "t": 0.0}       # the MQTT thread writes, the loop reads
+    newest = {"v": 0.0, "w": 0.0, "t": 0.0, "empty": False}   # the MQTT thread writes, the loop reads
 
     def on_twist(topic, env, blob):
         with lock:
             newest.update(v=env["data"]["v"], w=env["data"]["w"], t=time.time())
 
+    def on_battery(topic, env, blob):
+        with lock:
+            newest["empty"] = env["data"]["level"] <= 0.0
+
     bus = Bus("base")
     bus.subscribe(topics.TWIST, on_twist)
+    bus.subscribe(topics.BATTERY, on_battery)
     bus.start()
     bus.log(f"{p['name']} base: listening on {topics.TWIST}, watchdog {cfg['watchdog']} s")
 
     applied = None            # wheel speeds the motors are set to (None: unknown, send again)
     driving = False           # True while twists keep coming (for the watchdog's log line)
+    powered = True            # False while the battery is empty
     is_running, t_state = False, 0.0
     period = 1.0 / cfg["rate_hz"]
     try:
@@ -72,8 +80,13 @@ def main():
                 if is_running and not was_running:
                     applied = None                     # (re)started: set the motors again
             with lock:
-                v, w, t_twist = newest["v"], newest["w"], newest["t"]
-            if t0 - t_twist > cfg["watchdog"]:
+                v, w, t_twist, empty = newest["v"], newest["w"], newest["t"], newest["empty"]
+            if empty == powered:
+                powered = not empty
+                bus.log("battery empty: no power, wheels stopped" if empty else "battery has power again")
+            if empty:
+                target = (0.0, 0.0)
+            elif t0 - t_twist > cfg["watchdog"]:
                 target = (0.0, 0.0)
                 if driving:
                     bus.log(f"watchdog: no twist for {cfg['watchdog']} s, wheels stopped")

@@ -26,6 +26,9 @@ PROCESSES = [                       # (name, module); started in this order
     ("base", "hardware.base"),                   # actuator: twist -> wheels, watchdog
     ("gripper", "hardware.gripper"),             # actuator: load / unload
     ("cargo_sensor", "hardware.cargo_sensor"),   # sensor: what the robot carries
+    ("imu", "hardware.imu"),                     # sensor: which way the robot faces
+    ("range_sensor", "hardware.range_sensor"),   # sensor: how far the nearest things are
+    ("battery", "hardware.battery"),             # sensor + simulated physics: battery level, charging
     ("camera", "hardware.camera"),               # sensor: images
     # perception: images -> tag sightings
     ("perception", "perception"),
