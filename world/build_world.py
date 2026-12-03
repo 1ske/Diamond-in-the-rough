@@ -1,15 +1,17 @@
 """Build the world inside a running CoppeliaSim: ground, building with door, 3 buckets,
-the rock pile with 12 gems (the stones the robot delivers), and the 4 AprilTags the robot
-navigates by.
+the rock pile with 12 gems (the stones the robot delivers), the 5 AprilTags the robot
+navigates by, the charging pad, and the obstacles (a cylinder in front of the door).
 
 Usage (CoppeliaSim open, then):
     python world/build_world.py --seed 42
     python world/add_robot.py --save world/diamond_world.ttt
 
 Everything lives under a `/World` dummy, so re-running replaces the previous world.
+The robot's range sensors detect every shape except the floors, the tag cards and the charging
+pad (the "detectable" property): they see walls, buckets, rocks, signs and obstacles.
 Rocks and gems are dropped, allowed to settle under physics, then frozen (made static), so
-only the robot costs physics time. A gem only gets physics again when the bridge drops it into
-a bucket (bridge/cargo.py).
+only the robot costs physics time. A gem only gets physics again when the gripper drops it into
+a bucket (hardware/gripper.py).
 Reconstructed from Logistics-Env-Robotics/scene/build_world.py and add_markers.py.
 """
 import argparse
@@ -56,12 +58,19 @@ def make_dynamic(sim, h, density, friction):
     set_friction(sim, h, friction)
 
 
-def box(sim, name, size, pos, parent, rgb, respondable=True):
+def not_detectable(sim, h):
+    """The robot's range sensors don't see it (floors, tag cards, the charging pad)."""
+    sim.setBoolProperty(h, "detectable", False)
+
+
+def box(sim, name, size, pos, parent, rgb, respondable=True, detectable=True):
     h = sim.createPrimitiveShape(sim.primitiveshape_cuboid, list(size), 0)
     sim.setObjectAlias(h, name)
     sim.setObjectPosition(h, list(pos), sim.handle_world)
     set_color(sim, h, rgb)
     make_static(sim, h, respondable)
+    if not detectable:
+        not_detectable(sim, h)
     sim.setObjectParent(h, parent, True)
     return h
 
@@ -93,7 +102,7 @@ def clear_previous(sim):
 def build_ground(sim, world):
     gx, gy = C.GROUND_SIZE
     g = box(sim, "Ground", (gx, gy, C.GROUND_THICKNESS), (0, 0, -C.GROUND_THICKNESS / 2),
-            world, C.GROUND_COLOR)
+            world, C.GROUND_COLOR, detectable=False)
     set_friction(sim, g, C.GROUND_FRICTION)
 
 
@@ -112,7 +121,7 @@ def build_building(sim, world):
     box(sim, "Wall_West_N", (t, seg, H), (x0, C.DOOR_WIDTH / 2 + seg / 2, zc), b, C.WALL_COLOR)
     box(sim, "Wall_West_S", (t, seg, H), (x0, -(C.DOOR_WIDTH / 2 + seg / 2), zc), b, C.WALL_COLOR)
     box(sim, "Interior_Floor", (x1 - x0, 2 * hy, 0.002), (cx, 0, 0.001), b,
-        C.INTERIOR_FLOOR_COLOR, respondable=False)
+        C.INTERIOR_FLOOR_COLOR, respondable=False, detectable=False)
     for color, spec in C.BUCKETS.items():
         build_bucket(sim, b, color, spec)
 
@@ -289,8 +298,39 @@ def build_tags(sim, world):
             sim.setObjectAlias(plane, f"Tag_{t['id']}_{t['label']}")
             sim.setObjectMatrix(plane, card_matrix(t["centre"], t["faces"]), sim.handle_world)
             make_static(sim, plane, respondable=False)
+            not_detectable(sim, plane)          # the sign board behind it is what a sensor sees
             sim.setShapeColor(plane, None, sim.colorcomponent_ambient_diffuse, [1, 1, 1])
             sim.setObjectParent(plane, group, True)
+
+
+# --------------------------------------------------------------------------- charger, obstacles
+def build_charger(sim, world):
+    """A flat yellow pad in front of the CHARGER tag, and a dummy at its centre: the battery
+    driver (hardware/battery.py) charges the robot while it stands within reach of the dummy."""
+    cx, cy = C.CHARGER_CENTER
+    r = C.CHARGER_RADIUS
+    pad = sim.createPrimitiveShape(sim.primitiveshape_cylinder, [2 * r, 2 * r, 0.004], 0)
+    sim.setObjectAlias(pad, "Charger_Pad")
+    sim.setObjectPosition(pad, [cx, cy, 0.002], sim.handle_world)
+    set_color(sim, pad, C.CHARGER_COLOR)
+    make_static(sim, pad, respondable=False)     # flat: the robot drives onto it
+    not_detectable(sim, pad)
+    sim.setObjectParent(pad, world, True)
+    dummy(sim, "Charger", world, (cx, cy, 0.0))
+
+
+def build_obstacles(sim, world):
+    """Static cylinders the robot must drive around (seen by its range sensors, not by the camera's
+    tag detector)."""
+    group = dummy(sim, "Obstacles", world)
+    for o in C.OBSTACLES:
+        d, hgt = 2 * o["radius"], o["height"]
+        h = sim.createPrimitiveShape(sim.primitiveshape_cylinder, [d, d, hgt], 0)
+        sim.setObjectAlias(h, o["name"])
+        sim.setObjectPosition(h, [o["centre"][0], o["centre"][1], hgt / 2], sim.handle_world)
+        set_color(sim, h, o["rgb"])
+        make_static(sim, h, respondable=True)
+        sim.setObjectParent(h, group, True)
 
 
 # --------------------------------------------------------------------------- physics settle
@@ -359,6 +399,8 @@ def main():
     build_ground(sim, world)
     build_building(sim, world)
     build_tags(sim, world)
+    build_charger(sim, world)
+    build_obstacles(sim, world)
 
     pile = dummy(sim, "Pile", world, (C.PILE_CENTER[0], C.PILE_CENTER[1], 0))
     rocks, radius = build_rocks(sim, rng, pile)
@@ -367,7 +409,7 @@ def main():
     for h in rocks + gems:                           # scenery from now on: no physics cost
         sim.setObjectInt32Param(h, sim.shapeintparam_static, 1)
     print(f"world built: seed={args.seed}, {len(rocks)} rocks, {len(gems)} gems (frozen), "
-          f"{len(C.TAGS)} tags")
+          f"{len(C.TAGS)} tags, charger, {len(C.OBSTACLES)} obstacle(s)")
 
     if args.save:
         path = os.path.abspath(args.save)

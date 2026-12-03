@@ -1,0 +1,83 @@
+# Robot profile: DR20 (CoppeliaSim's stock model), a smaller differential-drive robot, with a
+# different camera than the Pioneer's. Selected with ROBOT=dr20; scene: world/diamond_world_dr20.ttt
+#   python world/add_robot.py --robot dr20 --save world/diamond_world_dr20.ttt
+#
+# Same software, other robot: this file (and the scene built from it) is the whole port.
+# Wheel numbers were measured on the model (wheel shape 0.086 m across, joints 0.255 m apart).
+name = "DR20"
+
+[sim]
+robot = "/dr20"
+camera = "/dr20/camera"
+left_motor = "/dr20/leftWheelJoint_"
+right_motor = "/dr20/rightWheelJoint_"
+range_sensor = "/dr20/range_{}"
+
+[scene]
+model = "models/robots/mobile/dr20.ttm"
+camera_height = 0.20          # m above the ground (the robot is 0.27 m tall)
+camera_forward = 0.13         # m ahead of the robot's origin, just past its front (0.116 m)
+
+[base]
+wheel_radius = 0.043          # m   (Pioneer: 0.0975)
+wheel_base = 0.255            # m   (Pioneer: 0.331)
+max_wheel_speed = 10.0        # rad/s (~0.43 m/s)
+watchdog = 0.5
+rate_hz = 50
+
+[camera]
+resolution = [512, 384]       # (Pioneer: 640 x 480)
+fov = 1.309                   # rad (75 deg; Pioneer: 60 deg)
+rate_hz = 20
+jpeg_quality = 90
+
+[range_sensor]
+angles = [75, 45, 20, -20, -45, -75]
+body_half_length = 0.12       # m (Pioneer: 0.26)
+body_half_width = 0.15        # m, wheels included (Pioneer: 0.21)
+height = 0.12                 # m above the ground
+tilt = 0.12
+max_range = 1.0
+cone_angle = 0.70
+rate_hz = 10
+
+[imu]
+rate_hz = 20
+
+[battery]
+start_level = 1.0
+idle_drain = 0.00125
+drain_per_speed = 0.015
+drain_per_turn = 0.005
+charge_rate = 0.05
+charger_reach = 0.60
+charge_max_speed = 0.02
+rate_hz = 5
+
+[gripper]
+reach = 1.2
+carry_position = [-0.05, 0.0, 0.15]   # on its top plate
+drop_height = 0.35
+
+[cargo_sensor]
+rate_hz = 5
+
+[skills]
+max_speed = 0.30              # m/s: a smaller robot, a little slower than the Pioneer
+min_speed = 0.05
+max_turn = 1.0
+slow_down = 0.8
+bearing_gain = 1.5
+turn_smoothing = 0.3
+turn_first = 0.3
+search_turn = 0.5
+search_speed = 0.18
+search_wander = 4.0
+search_timeout = 90.0
+handover_time = 3.0
+handover_timeout = 8.0
+avoid_range = 0.55            # a smaller robot: it can pass a little closer
+avoid_min = 0.20
+avoid_turn = 1.5
+dock_margin = 0.70
+charge_timeout = 5.0

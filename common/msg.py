@@ -1,7 +1,7 @@
 """Message envelope used on every MQTT topic.
 
 JSON messages:
-    {"t_wall": 1731670000.12, "seq": 42, "src": "bridge", "data": {...}}
+    {"t_wall": 1731670000.12, "seq": 42, "src": "camera", "data": {...}}
   t_wall  wall-clock time when the message was created (Unix s), for latency measurements.
           There is deliberately no simulation time: a real robot can't read the simulator's clock.
   seq     per-topic counter of the sender, to spot dropped messages
